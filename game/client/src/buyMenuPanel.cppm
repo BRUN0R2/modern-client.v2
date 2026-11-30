@@ -28,6 +28,12 @@ enum class BuyMenuFont : std::uint8_t {
     Count,
 };
 
+/// How a notice tells what it tells.
+enum class NoticeTone : std::uint8_t {
+    Refusal, ///< What was refused: in the danger's red.
+    Info,    ///< What changed (the way a weapon fires): in the menus' brass.
+};
+
 /// `money` as the menu writes it: "$2,500".
 [[nodiscard]] auto dollarsText(nx::Money money) -> std::string;
 /// `time` as the menu writes it: "1:05".
@@ -54,8 +60,8 @@ public:
                             nx::render::ScreenRenderer& screen, nx::rhi::CommandList& commands,
                             std::uint32_t screenHeight) -> nx::Result<void, MenuPanelError>;
 
-    /// Tells `text` from `now`, for a moment.
-    void showNotice(std::string_view text, nx::Seconds now);
+    /// Tells `text` from `now`, for a moment, in `tone`.
+    void showNotice(std::string_view text, nx::Seconds now, NoticeTone tone = NoticeTone::Refusal);
     /// Forgets what it tells, as a map ends.
     inline void clearNotice() noexcept { notice.reset(); }
 
@@ -83,6 +89,7 @@ private:
     struct Notice {
         std::string text{};
         nx::Seconds shownAt{};
+        NoticeTone tone = NoticeTone::Refusal;
     };
 
     [[nodiscard]] auto makeFaces(nx::ui::FontCatalog& fonts, nx::render::ScreenRenderer& screen,

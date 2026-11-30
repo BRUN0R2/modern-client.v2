@@ -26,6 +26,8 @@ using cs::TextsError;
         "keyEnter = \"k\"\nkeyEscape = \"l\"\nselect = \"m\"\nchoose = \"n\"\nresume = \"o\"\n"
         "play = \"p\"\ngoBack = \"q\"\noptions = \"r\"\nkeyLeftRight = \"s\"\nchange = "
         "\"t\"\nkeyDelete = \"u\"\nclear = \"v\"\n"
+        "loadingMap = \"w1\"\nloadingGame = \"w2\"\nloadingLevel = \"w3\"\nloadingNavigation = \"w4\"\n"
+        "loadingScene = \"w5\"\ncancelLoading = \"w6\"\n"
         "[options]\n"
         "mouse = \"a\"\naudio = \"b\"\nvideo = \"c\"\ngame = \"d\"\nsensitivity = \"e\"\n"
         "action = \"x\"\nkeys = \"x\"\nalternateKey = \"x\"\ndone = \"x\"\n"
@@ -42,7 +44,7 @@ using cs::TextsError;
         "crosshairPreview = \"x\"\n"
         "crosshairIdle = \"x\"\n"
         "crosshairFiring = \"x\"\n"
-        "apply = \"x\"\n"
+        "apply = \"x\"\nok = \"x\"\ncancel = \"x\"\n"
         "applyKey = \"x\"\n"
         "crosshairType = \"x\"\n"
         "crosshairStatic = \"x\"\n"
@@ -72,6 +74,7 @@ using cs::TextsError;
         "lastWeapon = \"x\"\n"
         "buyMenu = \"x\"\n"
         "buyEquipment = \"x\"\n"
+        "chooseTeam = \"x\"\n"
         "buyPrimaryAmmo = \"x\"\n"
         "buyPistolAmmo = \"x\"\n"
         "rebuy = \"x\"\n"
@@ -79,7 +82,17 @@ using cs::TextsError;
         "toggleConsole = \"x\"\n"
         "noclip = \"x\"\n"
         "defaultKeys = \"x\"\n"
-        "restore = \"x\"\n",
+        "restore = \"x\"\n"
+        "[scoreboard]\n"
+        "terrorists = \"x\"\ncounterTerrorists = \"x\"\nplayer = \"x\"\nhealth = \"x\"\n"
+        "money = \"x\"\nkills = \"x\"\ndeaths = \"x\"\nalive = \"x\"\nplayers = \"x\"\nonePlayer = \"x\"\n"
+        "dead = \"x\"\n"
+        "[teamMenu]\n"
+        "chooseTeam = \"x\"\nterrorists = \"x\"\ncounterTerrorists = \"x\"\nautoSelect = \"x\"\n"
+        "chooseCharacter = \"x\"\ncancel = \"x\"\nterroristsFull = \"x\"\ncounterTerroristsFull = \"x\"\n"
+        "tooManyTerrorists = \"x\"\ntooManyCounterTerrorists = \"x\"\nonlyOneTeamChange = \"x\"\n"
+        "[weapons]\n"
+        "semiAutomatic = \"x\"\nfullAutomatic = \"x\"\nburstFire = \"x\"\n",
         quit);
 }
 

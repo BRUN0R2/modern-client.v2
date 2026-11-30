@@ -92,7 +92,7 @@ TEST(OptionsPageTest, CrosshairEditsPreviewBeforeTheyApplyAndReopeningDiscardsUn
     cs::CrosshairStyle active{.type = cs::CrosshairType::Tee};
     const auto draft = std::make_shared<cs::CrosshairStyle>();
     cs::OptionsPage page{
-        {{.category = OptionCategory::Crosshair,
+        {{.category = OptionCategory::Game,
           .name = &OptionsTexts::crosshairDot,
           .control = cs::OptionSwitch{.isOn = [draft] { return draft->hasDot; },
                                       .set = [draft](bool value) { draft->hasDot = value; }}}},
@@ -100,7 +100,7 @@ TEST(OptionsPageTest, CrosshairEditsPreviewBeforeTheyApplyAndReopeningDiscardsUn
          .read = [&active] { return active; },
          .apply = [&active](const cs::CrosshairStyle& style) { active = style; }}};
     const cs::MainMenuLayout layout{kScreen, 2};
-    const auto tab = layout.optionTab(static_cast<std::size_t>(OptionCategory::Crosshair));
+    const auto tab = layout.optionTab(static_cast<std::size_t>(OptionCategory::Game));
     const auto row = layout.withCrosshairPreview().listRow(0);
     const auto click = [&](const nx::ui::PixelRect& rect) {
         return page.handle(kLeftDown, middleOf(rect), layout);
@@ -112,31 +112,32 @@ TEST(OptionsPageTest, CrosshairEditsPreviewBeforeTheyApplyAndReopeningDiscardsUn
     page.open();
     EXPECT_EQ(click(tab), OptionsOutcome::Stays);
     EXPECT_EQ(frame().crosshairPreview, active);
-    EXPECT_FALSE(frame().canApplyCrosshair);
+    EXPECT_FALSE(frame().canApply);
 
     EXPECT_EQ(click(row), OptionsOutcome::Stays);
     ASSERT_TRUE(frame().crosshairPreview);
     EXPECT_TRUE(frame().crosshairPreview->hasDot);
     EXPECT_FALSE(active.hasDot);
-    EXPECT_TRUE(frame().canApplyCrosshair);
+    EXPECT_TRUE(frame().canApply);
 
     EXPECT_EQ(click(layout.confirmButton()), OptionsOutcome::Stays);
     EXPECT_TRUE(active.hasDot);
-    EXPECT_FALSE(frame().canApplyCrosshair);
+    EXPECT_FALSE(frame().canApply);
     EXPECT_EQ(click(row), OptionsOutcome::Stays);
     EXPECT_EQ(click(layout.backButton()), OptionsOutcome::GoesBack);
     page.open();
     EXPECT_EQ(click(tab), OptionsOutcome::Stays);
     EXPECT_EQ(frame().crosshairPreview, active);
-    EXPECT_FALSE(frame().canApplyCrosshair);
+    EXPECT_FALSE(frame().canApply);
 }
 
 TEST(OptionsPageTest, OpensOnItsFirstTabWithTheTabsSelected) {
     Settings settings;
     Opened options{settings};
     EXPECT_EQ(options.shown().category, OptionCategory::Game);
-    std::ignore = options.press(Key::Right);
-    std::ignore = options.press(Key::Right);
+    for (int press = 0; press < 3; ++press) {
+        std::ignore = options.press(Key::Right);
+    }
     const cs::OptionsFrame frame = options.shown();
     EXPECT_EQ(frame.category, OptionCategory::Mouse);
     EXPECT_EQ(frame.selectedRow, std::nullopt);
@@ -155,18 +156,18 @@ TEST(OptionsPageTest, LeftAndRightChangeTheTabWhileTheTabsAreSelected) {
     EXPECT_EQ(options.press(Key::Left), OptionsOutcome::Stays);
     EXPECT_EQ(options.shown().category, OptionCategory::Game) << "the first stays the first";
     std::ignore = options.press(Key::Right);
-    EXPECT_EQ(options.shown().category, OptionCategory::Keyboard);
-    std::ignore = options.press(Key::Right);
-    EXPECT_EQ(options.shown().category, OptionCategory::Mouse);
-    std::ignore = options.press(Key::Right);
     const cs::OptionsFrame audio = options.shown();
     EXPECT_EQ(audio.category, OptionCategory::Audio);
     ASSERT_EQ(audio.rows.size(), 1U);
     EXPECT_EQ(audio.rows[0].name, &OptionsTexts::volume);
+    std::ignore = options.press(Key::Right);
+    EXPECT_EQ(options.shown().category, OptionCategory::Video);
+    std::ignore = options.press(Key::Right);
+    EXPECT_EQ(options.shown().category, OptionCategory::Mouse);
     for (int press = 0; press < 5; ++press) {
         std::ignore = options.press(Key::Right);
     }
-    EXPECT_EQ(options.shown().category, OptionCategory::Crosshair) << "the last stays the last";
+    EXPECT_EQ(options.shown().category, OptionCategory::Keyboard) << "the last stays the last";
     EXPECT_TRUE(options.shown().rows.empty());
     std::ignore = options.press(Key::Down);
     EXPECT_EQ(options.shown().selectedRow, std::nullopt) << "a tab of no rows selects none";
@@ -176,8 +177,9 @@ TEST(OptionsPageTest, LeftAndRightChangeTheTabWhileTheTabsAreSelected) {
 TEST(OptionsPageTest, TheArrowsSelectARowAndChangeIt) {
     Settings settings;
     Opened options{settings};
-    std::ignore = options.press(Key::Right);
-    std::ignore = options.press(Key::Right);
+    for (int press = 0; press < 3; ++press) {
+        std::ignore = options.press(Key::Right);
+    }
     std::ignore = options.press(Key::Down);
     EXPECT_EQ(options.shown().selectedRow, 0U);
     std::ignore = options.press(Key::Right);
@@ -214,7 +216,8 @@ TEST(OptionsPageTest, TheMouseShowsATabSwitchesASwitchAndDragsASlider) {
     Settings settings;
     Opened options{settings};
     const cs::MainMenuLayout& layout = options.layout;
-    std::ignore = options.mouse(kLeftDown, middleOf(layout.optionTab(2)));
+    std::ignore =
+        options.mouse(kLeftDown, middleOf(layout.optionTab(static_cast<std::size_t>(OptionCategory::Mouse))));
     EXPECT_EQ(options.mouse(MouseMoved{}, middleOf(layout.listRow(1))), OptionsOutcome::Stays);
     EXPECT_EQ(options.shown().selectedRow, 1U);
     std::ignore = options.mouse(kLeftDown, middleOf(layout.listRow(1)));
@@ -241,7 +244,8 @@ TEST(OptionsPageTest, TheMouseShowsATabSwitchesASwitchAndDragsASlider) {
     std::ignore = options.mouse(kLeftDown, middleOf(layout.listRow(0)));
     EXPECT_FLOAT_EQ(settings.sensitivity, 1.0F) << "pressed on its name, it does not change";
 
-    std::ignore = options.mouse(kLeftDown, middleOf(layout.optionTab(3)));
+    std::ignore =
+        options.mouse(kLeftDown, middleOf(layout.optionTab(static_cast<std::size_t>(OptionCategory::Audio))));
     EXPECT_EQ(options.shown().category, OptionCategory::Audio);
     EXPECT_EQ(options.shown().selectedRow, std::nullopt);
     std::ignore = options.mouse(MouseMoved{}, middleOf(layout.listRow(1)));
@@ -291,7 +295,9 @@ TEST(OptionsPageTest, AnActionWaitsForItsKeyAndTakesTheNextOne) {
         return std::get<cs::ShownKeys>(page.frame(layout.listRows()).rows[row].control);
     };
     page.open();
-    std::ignore = send(pressed(Key::Right));
+    for (int press = 0; press < 4; ++press) {
+        std::ignore = send(pressed(Key::Right));
+    }
     ASSERT_EQ(page.frame(layout.listRows()).category, OptionCategory::Keyboard);
     std::ignore = send(pressed(Key::Down));
     std::ignore = send(pressed(Key::Down));
@@ -347,7 +353,9 @@ TEST(OptionsPageTest, AButtonIsPressedByEnterOrTheMouseAndByNothingElse) {
         return page.handle(event, cursor, layout);
     };
     page.open();
-    std::ignore = send(pressed(Key::Right));
+    for (int press = 0; press < 4; ++press) {
+        std::ignore = send(pressed(Key::Right));
+    }
     std::ignore = send(pressed(Key::Down));
     std::ignore = send(pressed(Key::Down));
     const cs::OptionsFrame frame = page.frame(layout.listRows());
@@ -381,7 +389,9 @@ TEST(OptionsPageTest, AListLongerThanThePageScrolls) {
         return page.handle(event, cursor, layout);
     };
     page.open();
-    std::ignore = send(pressed(Key::Right));
+    for (int press = 0; press < 4; ++press) {
+        std::ignore = send(pressed(Key::Right));
+    }
     cs::OptionsFrame frame = page.frame(listRows);
     EXPECT_EQ(frame.rows.size(), listRows);
     EXPECT_EQ(frame.first, 0U);
@@ -583,9 +593,9 @@ TEST(OptionsPageTest, ATextEditCanBeCancelledOrFinishedWithoutEnter) {
         std::ignore = send(pressed(Key::Backspace));
     }
     std::ignore = send(typedOf("Ana"));
-    EXPECT_EQ(send(kLeftDown, middleOf(layout.confirmButton())), OptionsOutcome::GoesBack);
+    EXPECT_EQ(send(kLeftDown, middleOf(layout.okButton())), OptionsOutcome::GoesBack);
     EXPECT_FALSE(page.isTyping());
-    EXPECT_EQ(name, "Ana") << "the same click saves the name and closes the page";
+    EXPECT_EQ(name, "Ana") << "the same click on OK saves the name and closes the page";
     EXPECT_EQ(shown(), cs::ShownControl{cs::ShownText{.text = "Ana"}});
 }
 
@@ -594,10 +604,48 @@ TEST(OptionsPageTest, EscapeAndItsButtonGoBack) {
     Opened options{settings};
     EXPECT_EQ(options.press(Key::Escape, true), OptionsOutcome::Stays);
     EXPECT_EQ(options.press(Key::Escape), OptionsOutcome::GoesBack);
-    EXPECT_EQ(options.mouse(kLeftDown, middleOf(options.layout.confirmButton())), OptionsOutcome::GoesBack);
+    EXPECT_EQ(options.mouse(kLeftDown, middleOf(options.layout.okButton())), OptionsOutcome::GoesBack);
+    EXPECT_EQ(options.mouse(kLeftDown, middleOf(options.layout.backButton())), OptionsOutcome::GoesBack);
+    EXPECT_EQ(options.mouse(kLeftDown, middleOf(options.layout.confirmButton())), OptionsOutcome::Stays)
+        << "Apply stays";
     EXPECT_EQ(options.mouse(MouseButtonChanged{.button = MouseButton::Right, .isDown = true},
-                            middleOf(options.layout.confirmButton())),
+                            middleOf(options.layout.okButton())),
               OptionsOutcome::Stays);
+}
+
+TEST(OptionsPageTest, CancelPutsBackTheSettingsAsTheyStoodAndApplyRemembersThem) {
+    Settings settings;
+    Settings remembered;
+    std::size_t restored = 0;
+    cs::OptionsPage page{optionsOf(settings),
+                         {.read = {},
+                          .apply = {},
+                          .remember = [&] { remembered = settings; },
+                          .changed = [&] { return settings.volume != remembered.volume; },
+                          .restore =
+                              [&] {
+                                  settings = remembered;
+                                  ++restored;
+                              }}};
+    const cs::MainMenuLayout layout{kScreen, 2};
+    const auto send = [&](const nx::platform::WindowEvent& event, MousePosition cursor = kNowhere) {
+        return page.handle(event, cursor, layout);
+    };
+    page.open();
+    std::ignore = send(pressed(Key::Right)); // audio
+    std::ignore = send(pressed(Key::Down));
+    std::ignore = send(pressed(Key::Right));
+    EXPECT_FLOAT_EQ(settings.volume, 0.75F) << "a change is heard as it is made";
+    EXPECT_TRUE(page.frame(layout.listRows()).canApply);
+
+    EXPECT_EQ(send(kLeftDown, middleOf(layout.confirmButton())), OptionsOutcome::Stays);
+    EXPECT_FALSE(page.frame(layout.listRows()).canApply) << "applied: remembered";
+    std::ignore = send(pressed(Key::Right));
+    EXPECT_FLOAT_EQ(settings.volume, 1.0F);
+
+    EXPECT_EQ(send(pressed(Key::Escape)), OptionsOutcome::GoesBack);
+    EXPECT_EQ(restored, 1U);
+    EXPECT_FLOAT_EQ(settings.volume, 0.75F) << "as it was applied";
 }
 
 TEST(OptionsPageTest, ASlidersValueIsWrittenAsItsSettingReads) {
@@ -626,8 +674,9 @@ TEST(OptionsPageTest, ItsItemOpensItOnTheMenuAndEscapeGoesBackToTheItems) {
     ASSERT_TRUE(menu.frameOf(cs::MenuGame::None, kScreen).options.has_value());
 
     EXPECT_FALSE(menu.takesEveryKey());
-    EXPECT_EQ(send(pressed(Key::Right)), std::nullopt);
-    EXPECT_EQ(send(pressed(Key::Right)), std::nullopt);
+    for (int press = 0; press < 3; ++press) {
+        EXPECT_EQ(send(pressed(Key::Right)), std::nullopt);
+    }
     EXPECT_EQ(send(pressed(Key::Down)), std::nullopt);
     EXPECT_EQ(send(pressed(Key::Right)), std::nullopt);
     EXPECT_FLOAT_EQ(settings.sensitivity, 3.5F) << "the keys are the page's";

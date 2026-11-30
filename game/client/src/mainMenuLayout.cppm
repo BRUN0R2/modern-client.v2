@@ -16,7 +16,7 @@ import :menuDesign;
 export namespace cs {
 
 /// How many tabs a page of the menu has across it: the options'.
-inline constexpr std::size_t kPageTabs = 6;
+inline constexpr std::size_t kPageTabs = 5;
 
 struct ChoiceMenuLayout {
     nx::ui::PixelRect bounds{};
@@ -76,8 +76,10 @@ public:
     [[nodiscard]] auto optionTrack(std::size_t row) const noexcept -> nx::ui::PixelRect;
     /// What does what the page is for, at its foot on the right.
     [[nodiscard]] auto confirmButton() const noexcept -> nx::ui::PixelRect;
-    /// What goes back to the items, before it.
+    /// What goes back to the items, before it: the options' Cancel.
     [[nodiscard]] auto backButton() const noexcept -> nx::ui::PixelRect;
+    /// The options' OK, before Cancel; their Apply is confirmButton.
+    [[nodiscard]] auto okButton() const noexcept -> nx::ui::PixelRect;
 
 private:
     MenuScale scale;
@@ -88,6 +90,30 @@ private:
     nx::ui::PixelPoint hintsPoint{};
     nx::ui::PixelRect pageRect{};
     nx::Pixels previewSpace{};
+};
+
+/// Where the dialog that tells a map is loading goes on a screen: centered across it under the logo, what
+/// it is doing written over a bar of how far it is, and the button that stops it beside the bar.
+class LoadingLayout {
+public:
+    explicit LoadingLayout(nx::rhi::Extent2d size) noexcept;
+
+    [[nodiscard]] inline auto pixels(MenuUnits units) const noexcept -> nx::Pixels {
+        return scale.pixels(units);
+    }
+    [[nodiscard]] inline auto dialog() const noexcept -> const nx::ui::PixelRect& { return dialogRect; }
+    /// The top left of its title's line.
+    [[nodiscard]] auto title() const noexcept -> nx::ui::PixelPoint;
+    /// The top left of the line that tells what it is doing.
+    [[nodiscard]] auto status() const noexcept -> nx::ui::PixelPoint;
+    [[nodiscard]] inline auto bar() const noexcept -> const nx::ui::PixelRect& { return barRect; }
+    [[nodiscard]] inline auto cancel() const noexcept -> const nx::ui::PixelRect& { return cancelRect; }
+
+private:
+    MenuScale scale;
+    nx::ui::PixelRect dialogRect{};
+    nx::ui::PixelRect barRect{};
+    nx::ui::PixelRect cancelRect{};
 };
 
 } // namespace cs

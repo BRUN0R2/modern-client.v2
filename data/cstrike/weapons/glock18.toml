@@ -13,7 +13,7 @@ weight = 5
 maxSpeed = 250.0
 
 [purchase]
-buyers = "everyone"
+buyers = "terrorists"
 price = 400
 commands = ["glock", "9x19mm"]
 menu = { tab = "pistols", key = 1, picture = "gfx/vgui/glock18.tga" }
@@ -61,8 +61,8 @@ standing = { base = 0.0, scale = 0.1 }
 
 [firing.recoil] # none
 
-[firing.sound] # its client event plays one of them: which, and how far it carries, to be measured on the original
-files = ["weapons/glock18-1.wav", "weapons/glock18-2.wav"]
+[firing.sound] # a single shot
+files = ["weapons/glock18-2.wav"]
 channel = "weapon"
 volume = 1.0
 noise = "shot"
@@ -79,6 +79,8 @@ sequences = [7, 12] # reload, reload2
 
 [alternate] # the burst: 3 rounds a press, the 2 after the first on the next frames
 switchTime = 0.3
+onMode = "burstFire"     # told as it switches on
+offMode = "semiAutomatic" # and off
 
 [alternate.firing]
 cycle = 0.5
@@ -106,8 +108,8 @@ standing = { base = 0.0, scale = 0.3 }
 
 [alternate.firing.recoil] # none
 
-[alternate.firing.sound] # its client event plays one of them: which, and how far it carries, to be measured on the original
-files = ["weapons/glock18-1.wav", "weapons/glock18-2.wav"]
+[alternate.firing.sound] # the whole burst, played by its first round: the next two make none of their own
+files = ["weapons/glock18-1.wav"]
 channel = "weapon"
 volume = 1.0
 noise = "shot"

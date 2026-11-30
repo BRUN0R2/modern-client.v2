@@ -19,14 +19,13 @@ import :hud;
 
 export namespace cs {
 
-/// What the options set, each on a tab of its own.
+/// What the options set, each on a tab of its own, in the order of the tabs.
 enum class OptionCategory : std::uint8_t {
-    Game,
-    Keyboard,
-    Mouse,
+    Game, ///< Multiplayer: the player's name and language, the crosshair, the weapons.
     Audio,
     Video,
-    Crosshair,
+    Mouse,
+    Keyboard,
     Count,
 };
 
@@ -194,7 +193,7 @@ struct OptionsFrame {
     std::size_t first = 0;
     std::size_t count = 0;
     std::optional<CrosshairStyle> crosshairPreview{};
-    bool canApplyCrosshair = false;
+    bool canApply = false; ///< Whether something changed since the options opened or were applied.
     std::optional<ShownChoiceMenu> choiceMenu{};
 
     [[nodiscard]] inline auto operator==(const OptionsFrame&) const noexcept -> bool = default;
@@ -209,11 +208,17 @@ enum class OptionsOutcome : std::uint8_t {
     GoesBack, ///< To the menu's items.
 };
 
-/// Shares the draft with the option rows and reads or applies the active settings.
+/// What the options edit beyond what their rows set as they change: the crosshair's draft, shared with the
+/// rows and applied by OK and Apply; and the settings as they stood, which the options remember as they open
+/// and as they are applied (`remember`), tell whether they changed since (`changed`), and go back to when
+/// they are canceled (`restore`). Any of them may be none.
 struct CrosshairEditor {
     std::shared_ptr<CrosshairStyle> draft{};
     std::function<CrosshairStyle()> read;
     std::function<void(const CrosshairStyle&)> apply;
+    std::function<void()> remember{};
+    std::function<bool()> changed{};
+    std::function<void()> restore{};
 };
 
 /// The options' state, as the keys and the mouse change it: the tab shown, the setting selected and how far
@@ -246,7 +251,9 @@ public:
     /// waits, the next key, button or notch of the wheel is given to it, and Escape leaves it as it was.
     /// While a text is typed, the text typed goes in it at its cursor, as much as its setting would take.
     /// Enter, Tab or clicking elsewhere finishes the edit and saves valid text. Escape cancels the edit.
-    /// Outside an edit, Escape and the page's button go back to the menu's items.
+    /// Outside an edit, OK applies what changed and goes back to the menu's items, Apply (or Space, or
+    /// Enter while the tabs are selected) applies it and stays, and Cancel or Escape puts back the settings
+    /// as they stood when the options opened or were last applied and goes back.
     [[nodiscard]] auto handle(const nx::platform::WindowEvent& event, nx::platform::MousePosition cursor,
                               const MainMenuLayout& layout) -> OptionsOutcome;
 
@@ -284,7 +291,11 @@ private:
         -> OptionsOutcome;
 
     [[nodiscard]] auto editsCrosshair() const noexcept -> bool;
-    void applyCrosshair();
+    /// Applies the crosshair's draft, and remembers the settings as they stand.
+    void apply();
+    /// Puts back the settings as they were remembered.
+    void cancel();
+    [[nodiscard]] auto canApply() const -> bool;
 
     std::vector<OptionRow> rows;
     CrosshairEditor crosshair;

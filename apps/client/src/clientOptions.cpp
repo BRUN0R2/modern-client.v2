@@ -193,7 +193,7 @@ template <class Choice>
                                      const nx::EnumArray<Choice, std::string OptionsTexts::*>& labels)
     -> cs::OptionRow {
     return {
-        .category = OptionCategory::Crosshair,
+        .category = OptionCategory::Game,
         .name = name,
         .control = cs::OptionChoice{
             .values = labels | std::ranges::to<std::vector<cs::ChoiceText>>(),
@@ -205,7 +205,7 @@ template <class Choice>
 [[nodiscard]] auto crosshairSwitchOf(const std::shared_ptr<cs::CrosshairStyle>& draft,
                                      std::string OptionsTexts::* name, bool cs::CrosshairStyle::* field)
     -> cs::OptionRow {
-    return {.category = OptionCategory::Crosshair,
+    return {.category = OptionCategory::Game,
             .name = name,
             .control = cs::OptionSwitch{.isOn = [draft, field] { return (*draft).*field; },
                                         .set = [draft, field](bool value) { (*draft).*field = value; }}};
@@ -215,7 +215,7 @@ template <class Choice>
                                      std::string OptionsTexts::* name, float cs::CrosshairStyle::* field,
                                      float minimum, float maximum, float step, OptionValueStyle style)
     -> cs::OptionRow {
-    return {.category = OptionCategory::Crosshair,
+    return {.category = OptionCategory::Game,
             .name = name,
             .control = cs::OptionSlider{.value = [draft, field] { return (*draft).*field; },
                                         .set = [draft, field](float value) { (*draft).*field = value; },
@@ -229,7 +229,7 @@ template <class Choice>
                                       const CrosshairChannel& shade) -> cs::OptionRow {
     const auto channel = shade.channel;
     return {
-        .category = OptionCategory::Crosshair,
+        .category = OptionCategory::Game,
         .name = shade.name,
         .control = cs::OptionSlider{
             .value = [draft, channel] { return static_cast<float>(draft->color.*channel); },
@@ -263,6 +263,7 @@ constexpr auto kKeyActions = std::to_array<KeyAction>({
     {.name = &OptionsTexts::lastWeapon, .command = "lastinv"},
     {.name = &OptionsTexts::buyMenu, .command = "buy"},
     {.name = &OptionsTexts::buyEquipment, .command = "buyequip"},
+    {.name = &OptionsTexts::chooseTeam, .command = "chooseteam"},
     {.name = &OptionsTexts::buyPrimaryAmmo, .command = "buyammo1"},
     {.name = &OptionsTexts::buyPistolAmmo, .command = "buyammo2"},
     {.name = &OptionsTexts::rebuy, .command = "rebuy"},
@@ -366,18 +367,6 @@ auto clientOptionsOf(const ClientSettings& settings, nx::settings::KeyBindings& 
                             nx::settings::kLeastBrightness, nx::settings::kMostBrightness, kPictureStep,
                             OptionValueStyle::Tenths));
     rows.push_back(typedNameOf(client.player.name));
-    rows.push_back(switchOf(OptionCategory::Game, &OptionsTexts::autoSwitch, client.player.autoWeaponSwitch));
-    rows.push_back(switchOf(OptionCategory::Game, &OptionsTexts::rightHand, settings.hud.rightHand));
-    const cs::ViewModelCvars& viewModel = settings.viewModel;
-    rows.push_back(sliderOf(OptionCategory::Game, &OptionsTexts::weaponOffsetX, viewModel.right,
-                            -cs::kMaxViewModelSideOffset, cs::kMaxViewModelSideOffset, kWeaponOffsetStep,
-                            OptionValueStyle::Tenths));
-    rows.push_back(sliderOf(OptionCategory::Game, &OptionsTexts::weaponOffsetY, viewModel.forward,
-                            -cs::kMaxViewModelDepthOffset, cs::kMaxViewModelDepthOffset, kWeaponOffsetStep,
-                            OptionValueStyle::Tenths));
-    rows.push_back(sliderOf(OptionCategory::Game, &OptionsTexts::weaponOffsetZ, viewModel.up,
-                            -cs::kMaxViewModelDepthOffset, cs::kMaxViewModelDepthOffset, kWeaponOffsetStep,
-                            OptionValueStyle::Tenths));
     rows.push_back(languageOf(client.player.language, languages));
     rows.push_back(crosshairChoiceOf(draft, &OptionsTexts::crosshairType, &cs::CrosshairStyle::type,
                                      kCrosshairTypeTexts));
@@ -398,6 +387,18 @@ auto clientOptionsOf(const ClientSettings& settings, nx::settings::KeyBindings& 
     for (const CrosshairChannel& shade : kCrosshairChannels) {
         rows.push_back(crosshairChannelOf(draft, shade));
     }
+    rows.push_back(switchOf(OptionCategory::Game, &OptionsTexts::autoSwitch, client.player.autoWeaponSwitch));
+    rows.push_back(switchOf(OptionCategory::Game, &OptionsTexts::rightHand, settings.hud.rightHand));
+    const cs::ViewModelCvars& viewModel = settings.viewModel;
+    rows.push_back(sliderOf(OptionCategory::Game, &OptionsTexts::weaponOffsetX, viewModel.right,
+                            -cs::kMaxViewModelSideOffset, cs::kMaxViewModelSideOffset, kWeaponOffsetStep,
+                            OptionValueStyle::Tenths));
+    rows.push_back(sliderOf(OptionCategory::Game, &OptionsTexts::weaponOffsetY, viewModel.forward,
+                            -cs::kMaxViewModelDepthOffset, cs::kMaxViewModelDepthOffset, kWeaponOffsetStep,
+                            OptionValueStyle::Tenths));
+    rows.push_back(sliderOf(OptionCategory::Game, &OptionsTexts::weaponOffsetZ, viewModel.up,
+                            -cs::kMaxViewModelDepthOffset, cs::kMaxViewModelDepthOffset, kWeaponOffsetStep,
+                            OptionValueStyle::Tenths));
     return rows;
 }
 

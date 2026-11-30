@@ -24,6 +24,8 @@ using nx::console::ConsoleError;
 
 /// The map the loader cannot load.
 constexpr std::string_view kMissingMap = "missing";
+/// What the maps the loader takes two steps to load are named from.
+constexpr std::string_view kSlowMapPrefix = "slow_";
 
 /// A map played, of no game: its name, and whether its agents' mesh was read from the cache.
 struct StandInMap {
@@ -89,12 +91,26 @@ protected:
     nx::test::RecordingOutput output;
     nx::test::MemoryFiles files;
     nx::console::Console console{output, files};
+    /// The steps the loader took of the map it loads, from its first.
+    std::size_t stepsTaken = 0;
+    std::size_t begun = 0; ///< How many loadings began.
     app::MapChange<StandInMap> change{
-        [](std::string_view name, KeptMesh kept) -> nx::Result<std::unique_ptr<StandInMap>, ConsoleError> {
+        [this](std::string_view name, KeptMesh kept,
+               bool begins) -> nx::Result<app::MapLoadStep<StandInMap>, ConsoleError> {
+            if (begins) {
+                stepsTaken = 0;
+                ++begun;
+            }
+            ++stepsTaken;
             if (name == kMissingMap) {
                 return nx::fail(ConsoleError::CommandFailed, std::format("map {}", name));
             }
-            return std::make_unique<StandInMap>(StandInMap{.name = std::string{name}, .kept = kept});
+            // A slow map takes a step through its level, then one more.
+            if (name.starts_with(kSlowMapPrefix) && stepsTaken == 1) {
+                return app::MapLoadStep<StandInMap>{app::LoadingStage::Level};
+            }
+            return app::MapLoadStep<StandInMap>{
+                std::make_unique<StandInMap>(StandInMap{.name = std::string{name}, .kept = kept})};
         }};
     std::vector<std::string> actedOn;
     std::vector<MapSwitch> switches;
@@ -243,3 +259,42 @@ TEST_F(MapChangeTest, TheLoadingAndTheSwitchesAreLogged) {
 }
 
 } // namespace
+
+TEST_F(MapChangeTest, AMapLoadsAStepAFrameTellingWhatItDoesNext) {
+    play("map slow_dust; bot_add\n", 1);
+    EXPECT_EQ(change.loadingStage(), app::LoadingStage::Map) << "told before its first step";
+
+    playFrames(1);
+    EXPECT_EQ(playedName(), std::nullopt) << "one step taken, one to go";
+    EXPECT_EQ(change.askedMap(), "slow_dust");
+    EXPECT_EQ(change.loadingStage(), app::LoadingStage::Level);
+    EXPECT_TRUE(change.isLoading());
+    EXPECT_TRUE(actedOn.empty());
+
+    playFrames(1);
+    EXPECT_EQ(playedName(), "slow_dust");
+    EXPECT_EQ(change.loadingStage(), std::nullopt);
+    EXPECT_EQ(begun, 1U) << "its loading began once";
+
+    playFrames(1);
+    EXPECT_EQ(actedOn, std::vector<std::string>{"slow_dust"});
+}
+
+TEST_F(MapChangeTest, ALoadingCanceledLeavesTheClientWhereItWasAndItsCommandsRun) {
+    play("map de_dust2\n", 2);
+    ASSERT_EQ(playedName(), "de_dust2");
+
+    play("map slow_italy; bot_add\n", 2);
+    ASSERT_TRUE(change.isLoading());
+    EXPECT_TRUE(change.cancelAsked());
+    EXPECT_FALSE(change.cancelAsked()) << "none on its way any more";
+    EXPECT_EQ(change.askedMap(), std::nullopt);
+
+    playFrames(2);
+    EXPECT_EQ(playedName(), "de_dust2");
+    EXPECT_EQ(actedOn, std::vector<std::string>{"de_dust2"}) << "bot_add no longer waits";
+
+    play("map slow_italy\n", 3);
+    EXPECT_EQ(playedName(), "slow_italy") << "asked for again, its loading starts over";
+    EXPECT_EQ(begun, 3U);
+}

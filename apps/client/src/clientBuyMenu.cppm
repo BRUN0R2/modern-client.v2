@@ -40,12 +40,20 @@ public:
     [[nodiscard]] auto registerCommands(nx::console::Console& console, const cs::WeaponCatalog& weapons)
         -> nx::Result<void, ClientError>;
 
+    /// What `slot1` to `slot10` do while it is closed, over a map played: `press`, given the key's number.
+    inline void whenClosedSlot(std::function<void(std::uint32_t slot)> press) {
+        slotWhenClosed = std::move(press);
+    }
+
     /// Whether it is open.
     [[nodiscard]] auto isOpen() const noexcept -> bool;
     /// Whether it shows over the frame: open over a map played, with what draws it.
     [[nodiscard]] auto isShown() const noexcept -> bool;
     /// Stops offering what the player may no longer buy, closing once it may buy nothing, over a map played.
     void update();
+    /// Tells the player, in `texts`, of the way the weapon in hand fires once it switched since the last
+    /// frame, over a map played (cs::fireModeSwitchedTo): "Switched to Burst-Fire mode".
+    void tellFireMode(const cs::WeaponTexts& texts);
     /// Whether the menu, open over a map played, takes `event`, the mouse at `mouse` on a screen of `size`.
     [[nodiscard]] auto handle(const nx::platform::WindowEvent& event, nx::platform::MousePosition mouse,
                               nx::rhi::Extent2d size) -> bool;
@@ -83,6 +91,8 @@ private:
     cs::BuyMenuContent content;
     cs::BuyMenu menu;
     std::optional<cs::BuyMenuPanel> panel;
+    std::optional<cs::HeldMode> heldMode; ///< The weapon in hand the last frame, and whether it was switched.
+    std::function<void(std::uint32_t slot)> slotWhenClosed; ///< What a key of a slot does while it is closed.
 };
 
 } // namespace app
