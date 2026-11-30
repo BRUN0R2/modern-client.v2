@@ -93,7 +93,7 @@ endfunction()
 # nxAddProgram(<target> SOURCES <files>... [DEPENDS <targets>...])
 #
 # Creates a program of the project (an application or a tool) in bin/, next to the data/ it reads:
-# a copy of the repository's data/ that every build refreshes. With MSVC its manifest
+# a copy of the repository's data/ that every build synchronizes. With MSVC its manifest
 # (cmake/nxProgram.manifest) makes UTF-8 the code page of its command line and of the Windows
 # narrow-character functions, and lets it use paths longer than MAX_PATH where Windows allows them.
 function(nxAddProgram target)
@@ -114,7 +114,11 @@ function(nxAddProgram target)
         add_custom_target(nxProgramData
             COMMAND "${CMAKE_COMMAND}" -E copy_directory_if_different
                 "${PROJECT_SOURCE_DIR}/data" "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/data"
-            COMMENT "Copying data/ next to the programs"
+            COMMAND "${CMAKE_COMMAND}"
+                "-DsourceData=${PROJECT_SOURCE_DIR}/data"
+                "-DprogramData=${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/data"
+                -P "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/nxPruneProgramData.cmake"
+            COMMENT "Synchronizing data/ next to the programs"
             VERBATIM)
     endif()
     add_dependencies(${target} nxProgramData)
@@ -147,6 +151,7 @@ function(nxAddShaders target)
                 -o "${output}" -depfile "${output}.d"
             DEPENDS "${sourcePath}"
             DEPFILE "${output}.d"
+            JOB_POOL "${CMAKE_JOB_POOL_COMPILE}"
             COMMENT "Compiling the shader ${relative}"
             VERBATIM)
         list(APPEND outputs "${output}")

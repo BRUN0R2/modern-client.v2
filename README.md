@@ -75,6 +75,12 @@ cmake --build --preset dev-windows-msvc
 ctest --preset dev-windows-msvc
 ```
 
+Ninja shares up to six parallel jobs across C++ dependency scanning, C++ and shader compilation,
+and linking. If CMake detects fewer logical processors, it uses that lower count. The same cap
+applies to dependency builds through vcpkg.
+To use one job for a project build from the terminal, run
+`cmake --build --preset dev-windows-msvc --parallel 1`.
+
 On Linux, use the `dev-linux-gcc` preset; the other presets and their status are in
 [docs/17 §3](docs/17-build-and-tools.md#3-presets).
 
