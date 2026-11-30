@@ -27,11 +27,32 @@ enum class MapSwitch : std::uint8_t {
     Leave, ///< No map: `disconnect` left the map played.
 };
 
-/// What loads a map asked for: the map `name`, its agents' mesh read from the cache or not as `kept` says.
-/// Errors: those of the command that asked for it.
+/// What loading a map does, step by step, in their order: what the loading screen tells.
+enum class LoadingStage : std::uint8_t {
+    Map,        ///< Reads its BSP and builds its hulls.
+    Game,       ///< Starts its game and joins the player.
+    Level,      ///< Reads its models, textures and sounds.
+    Navigation, ///< Waits for its agents' mesh.
+    Scene,      ///< Puts it on the GPU, as the first frame of it is drawn.
+    Count,
+};
+
+/// The share of the loading done once the steps before `stage` are, from 0 to 1.
+[[nodiscard]] constexpr auto loadingShareOf(LoadingStage stage) noexcept -> float {
+    return static_cast<float>(std::to_underlying(stage)) /
+           static_cast<float>(std::to_underlying(LoadingStage::Count));
+}
+
+/// What a step of loading a map gave: the stage it goes on with, or the map loaded.
 template <typename Played>
-using MapLoader = std::move_only_function<nx::Result<std::unique_ptr<Played>, nx::console::ConsoleError>(
-    std::string_view name, KeptMesh kept)>;
+using MapLoadStep = std::variant<LoadingStage, std::unique_ptr<Played>>;
+
+/// What loads a map asked for, a step at a time, a frame each: the map `name`, its agents' mesh read from
+/// the cache or not as `kept` says, from its first step when `begins` (one asked for in place of another
+/// starts over). Errors: those of the command that asked for it.
+template <typename Played>
+using MapLoader = std::move_only_function<nx::Result<MapLoadStep<Played>, nx::console::ConsoleError>(
+    std::string_view name, KeptMesh kept, bool begins)>;
 
 /// The map the client plays, `Played` (a Session), and how it changes as the console's `map`, `nav_generate`
 /// and `disconnect` ask. A frame carries a change out in this order, as the client's run does:
@@ -116,22 +137,57 @@ public:
         return asked->name;
     }
 
-    /// Loads the map asked for, once a frame told that it is loading, to be played from this frame's switch;
-    /// logged, the commands that follow it held until then. One that cannot be loaded leaves the client where
-    /// it was, and its commands no longer wait. Errors: those of the loader.
+    /// What the loading of the map asked for does next, while it is on its way.
+    [[nodiscard]] auto loadingStage() const noexcept -> std::optional<LoadingStage> {
+        if (!asked) {
+            return std::nullopt;
+        }
+        return asked->loading;
+    }
+
+    /// Whether a map is being loaded, a step each frame: what was played waits for it.
+    [[nodiscard]] auto isLoading() const noexcept -> bool {
+        return asked && asked->stage == MapAskedStage::ToldLoading;
+    }
+
+    /// Stops loading the map asked for, logged: the client stays where it was, and the commands that
+    /// followed it no longer wait. Whether one was on its way.
+    auto cancelAsked() -> bool {
+        if (!asked) {
+            return false;
+        }
+        nx::log::info(kLog, "stopped loading the map {}", asked->name);
+        asked.reset();
+        return true;
+    }
+
+    /// Takes the next step of loading the map asked for, once a frame told that it is loading: once it is
+    /// loaded, it is played from this frame's switch, logged, the commands that follow it held until then.
+    /// One that cannot be loaded leaves the client where it was, and its commands no longer wait. Errors:
+    /// those of the loader.
     [[nodiscard]] auto loadAsked() -> nx::Result<void, nx::console::ConsoleError> {
         if (!asked || asked->stage != MapAskedStage::ToldLoading) {
             return {};
         }
-        AskedMap map = *std::exchange(asked, std::nullopt);
-        nx::log::info(kLog, "loading the map {}", map.name);
-        auto made = load(map.name, map.kept);
-        if (!made) {
-            return std::unexpected{std::move(made.error())}; // its hold ends: the commands run where it was
+        const bool begins = !asked->hasBegun;
+        if (begins) {
+            nx::log::info(kLog, "loading the map {}", asked->name);
         }
+        asked->hasBegun = true;
+        auto step = load(asked->name, asked->kept, begins);
+        if (!step) {
+            asked.reset(); // its hold ends: the commands run where it was
+            return std::unexpected{std::move(step.error())};
+        }
+        if (const auto* const next = std::get_if<LoadingStage>(&*step)) {
+            asked->loading = *next;
+            return {};
+        }
+        AskedMap map = *std::exchange(asked, std::nullopt);
+        auto made = std::get<std::unique_ptr<Played>>(std::move(*step));
         due = DueSwitch{
             .kind = MapSwitch::Play,
-            .loaded = PlayedMap{.name = std::move(map.name), .map = std::move(*made)},
+            .loaded = PlayedMap{.name = std::move(map.name), .map = std::move(made)},
             .hold = std::move(map.hold),
         };
         return {};
@@ -176,6 +232,8 @@ private:
         KeptMesh kept = KeptMesh::Read;
         MapAskedStage stage = MapAskedStage::Asked;
         nx::console::CommandHold hold;
+        bool hasBegun = false;                    ///< Whether its loading took its first step.
+        LoadingStage loading = LoadingStage::Map; ///< What its loading does next.
     };
 
     /// The switch due at this frame's: what it plays from then on, the map loaded for it to play, and the

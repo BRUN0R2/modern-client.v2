@@ -18,6 +18,7 @@ import cs.client;
 import cs.bots;
 import mod.zombies;
 import :agentMeshes;
+import :mapChange;
 
 namespace app {
 
@@ -57,15 +58,49 @@ using PlayedSession = std::function<Session*()>;
 /// Whether the game draws a weapon given heavier than the one held, as `_cl_autowepswitch` says.
 [[nodiscard]] auto autoSwitchOf(const nx::settings::PlayerCvars& player) -> cs::AutoSwitch;
 
-/// The map `name` of `content`, its game started by the rules `cvars` set, the client's player joined
-/// in the team of its first spawn point, asking for the name `player` holds and drawing its weapons as
-/// `player` says, and its client's level read; meanwhile the workers of `jobs` build the map's mesh of
-/// `navigation` the agents walk, unless the cache keeps it and `kept` reads it, which a map plays without
-/// when it cannot be built. Errors: CommandFailed, with the cause.
-[[nodiscard]] auto
-startSession(const cs::GameContent& content, std::string_view name, const nx::settings::PlayerCvars& player,
-             const cs::GameCvars& cvars, nx::jobs::JobSystem& jobs,
-             const nx::Result<nx::game::NavigationData, nx::console::ConsoleError>& navigation, KeptMesh kept)
-    -> nx::Result<std::unique_ptr<Session>, nx::console::ConsoleError>;
+/// Loads the map `name` of `content` a step at a time, as the loading screen tells it (LoadingStage): its
+/// game started by the rules `cvars` set, the client's player joined in the team of its first spawn point,
+/// asking for the name `player` holds and drawing its weapons as `player` says, and its client's level read;
+/// meanwhile the workers of `jobs` build the map's mesh of `navigation` the agents walk, unless the cache
+/// keeps it and `kept` reads it, which a map plays without when it cannot be built. What it points to must
+/// outlive it; dropped before its last step, what it loaded goes, the mesh's jobs waited for.
+class SessionLoading {
+public:
+    SessionLoading(const cs::GameContent& content, std::string_view name,
+                   const nx::settings::PlayerCvars& player, const cs::GameCvars& cvars,
+                   nx::jobs::JobSystem& jobs,
+                   const nx::Result<nx::game::NavigationData, nx::console::ConsoleError>& navigation,
+                   KeptMesh kept);
+
+    SessionLoading(const SessionLoading&) = delete;
+    auto operator=(const SessionLoading&) -> SessionLoading& = delete;
+    SessionLoading(SessionLoading&&) = delete;
+    auto operator=(SessionLoading&&) -> SessionLoading& = delete;
+    ~SessionLoading() = default;
+
+    /// What the next step does.
+    [[nodiscard]] inline auto stage() const noexcept -> LoadingStage { return next; }
+
+    /// Takes the next step: the session once its last is taken, else none. Errors: CommandFailed, with the
+    /// cause; it loads no more after one.
+    [[nodiscard]] auto step() -> nx::Result<std::unique_ptr<Session>, nx::console::ConsoleError>;
+
+private:
+    const cs::GameContent* content;
+    std::string name;
+    const nx::settings::PlayerCvars* player;
+    const cs::GameCvars* cvars;
+    nx::jobs::JobSystem* jobs;
+    const nx::Result<nx::game::NavigationData, nx::console::ConsoleError>* navigation;
+    KeptMesh kept;
+    LoadingStage next = LoadingStage::Map;
+    // Each goes before what it points into.
+    std::unique_ptr<cs::GameMap> map;
+    std::unique_ptr<cs::Game> game;
+    cs::PlayerIndex joined{};
+    std::optional<nx::Result<AgentMeshLoad, nx::console::ConsoleError>> agentMesh;
+    std::unique_ptr<cs::Level> level;
+    std::optional<nx::Result<nx::navigation::NavigationMesh, nx::console::ConsoleError>> mesh;
+};
 
 } // namespace app

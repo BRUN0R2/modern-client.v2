@@ -16,7 +16,7 @@ namespace {
 constexpr MenuUnits kLeftUnits{84};
 constexpr MenuUnits kLogoAboveItems{102};
 constexpr MenuUnits kItemWideUnits{320};
-constexpr MenuUnits kItemTallUnits{42};
+constexpr MenuUnits kItemTallUnits{48};
 constexpr MenuUnits kItemGapUnits{2};
 constexpr MenuUnits kUnderItemsUnits{122}; ///< From the last item's foot to the screen's.
 constexpr MenuUnits kHintsFootUnits{74};   ///< From the top of the keys' line to the screen's foot.
@@ -38,6 +38,16 @@ constexpr MenuUnits kTabGapUnits{4};
 constexpr MenuUnits kPreviewWideUnits{280};
 constexpr MenuUnits kPreviewGapUnits{12};
 constexpr std::int32_t kPreviewRowWidthDivisor = 3;
+// The dialog that tells a map is loading.
+constexpr MenuUnits kLoadingWideUnits{760};
+constexpr MenuUnits kLoadingTallUnits{188};
+constexpr MenuUnits kLoadingTopUnits{600};
+constexpr MenuUnits kLoadingInsetUnits{28};
+constexpr MenuUnits kLoadingStatusUnits{48}; ///< From its title's top to its status line's.
+constexpr MenuUnits kLoadingBarTallUnits{30};
+constexpr MenuUnits kLoadingCancelWideUnits{150};
+constexpr MenuUnits kLoadingCancelTallUnits{40};
+constexpr MenuUnits kLoadingCancelGapUnits{16};
 constexpr MenuUnits kControlWideUnits{300};
 constexpr MenuUnits kFieldMargin{6};
 constexpr std::size_t kMostChoiceRows = 6;
@@ -207,6 +217,12 @@ auto MainMenuLayout::backButton() const noexcept -> nx::ui::PixelRect {
     return button;
 }
 
+auto MainMenuLayout::okButton() const noexcept -> nx::ui::PixelRect {
+    nx::ui::PixelRect button = backButton();
+    button.x -= button.wide + pixels(kButtonGapUnits);
+    return button;
+}
+
 auto MainMenuLayout::item(std::size_t index) const noexcept -> nx::ui::PixelRect {
     nx::ui::PixelRect rect = firstItem;
     rect.y += nx::narrow<std::int32_t>(index) * (firstItem.tall + pixels(kItemGapUnits));
@@ -220,6 +236,38 @@ auto MainMenuLayout::itemAt(float x, float y) const noexcept -> std::optional<st
         }
     }
     return std::nullopt;
+}
+
+LoadingLayout::LoadingLayout(nx::rhi::Extent2d size) noexcept : scale{size.height} {
+    constexpr std::int32_t kHalves = 2;
+    const nx::Pixels screenWide{nx::narrow<std::int32_t>(size.width)};
+    const nx::Pixels inset = pixels(kLoadingInsetUnits);
+    const nx::Pixels wide = std::min(pixels(kLoadingWideUnits), screenWide - (kHalves * inset));
+    dialogRect = {.x = (screenWide - wide) / kHalves,
+                  .y = pixels(kLoadingTopUnits),
+                  .wide = wide,
+                  .tall = pixels(kLoadingTallUnits)};
+    const nx::Pixels cancelWide = pixels(kLoadingCancelWideUnits);
+    const nx::Pixels cancelTall = pixels(kLoadingCancelTallUnits);
+    const nx::Pixels barTall = pixels(kLoadingBarTallUnits);
+    const nx::Pixels foot = dialogRect.y + dialogRect.tall - inset; // of the button, the taller
+    cancelRect = {.x = dialogRect.x + dialogRect.wide - inset - cancelWide,
+                  .y = foot - cancelTall,
+                  .wide = cancelWide,
+                  .tall = cancelTall};
+    barRect = {.x = dialogRect.x + inset,
+               .y = cancelRect.y + ((cancelTall - barTall) / kHalves),
+               .wide = cancelRect.x - pixels(kLoadingCancelGapUnits) - (dialogRect.x + inset),
+               .tall = barTall};
+}
+
+auto LoadingLayout::title() const noexcept -> nx::ui::PixelPoint {
+    return {.x = dialogRect.x + pixels(kLoadingInsetUnits), .y = dialogRect.y + pixels(kLoadingInsetUnits)};
+}
+
+auto LoadingLayout::status() const noexcept -> nx::ui::PixelPoint {
+    const nx::ui::PixelPoint top = title();
+    return {.x = top.x, .y = top.y + pixels(kLoadingStatusUnits)};
 }
 
 } // namespace cs

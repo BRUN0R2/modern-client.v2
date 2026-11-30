@@ -631,8 +631,8 @@ auto BuyMenuPanel::load(nx::ui::FontCatalog& fonts, const nx::assets::Vfs& vfs,
     return {};
 }
 
-void BuyMenuPanel::showNotice(std::string_view text, nx::Seconds now) {
-    notice = Notice{.text = std::string{text}, .shownAt = now};
+void BuyMenuPanel::showNotice(std::string_view text, nx::Seconds now, NoticeTone tone) {
+    notice = Notice{.text = std::string{text}, .shownAt = now, .tone = tone};
 }
 
 void BuyMenuPanel::appendBackdrop(std::vector<nx::render::ScreenQuad>& quads, nx::rhi::Extent2d size) {
@@ -694,11 +694,12 @@ void BuyMenuPanel::appendNotice(std::vector<nx::render::ScreenQuad>& quads, nx::
     const nx::Pixels x = (nx::Pixels{nx::narrow<std::int32_t>(size.width)} - wide) / kMiddleDivisor;
     const nx::Pixels y = layout.pixels(isMenuOpen ? kNoticeOverMenu : kNoticeOverGame);
     const nx::Pixels tall = atlas.lineHeight() + (kPaddedSides * padY);
+    const bool isRefusal = notice->tone == NoticeTone::Refusal;
     nx::ui::PanelPainter painter{quads, size};
     painter.fill({.x = x - padX, .y = y - padY, .wide = wide + (kPaddedSides * padX), .tall = tall},
-                 fadedBy(kDangerGlass, opacity));
+                 fadedBy(isRefusal ? kDangerGlass : kMenuGlass, opacity));
     painter.fill({.x = x - padX, .y = y - padY, .wide = layout.pixels(kAccentBar), .tall = tall},
-                 fadedBy(kDanger, opacity));
+                 fadedBy(isRefusal ? kDanger : kMenuGold, opacity));
     std::ignore = painter.text(faces[BuyMenuFont::Strong]->textFace(), notice->text, {.x = x, .y = y},
                                fadedBy(kMenuInk, opacity)); // the last it draws
 }

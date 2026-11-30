@@ -108,17 +108,34 @@ void OptionsPage::open() {
     if (crosshair.draft) {
         *crosshair.draft = crosshair.read();
     }
+    if (crosshair.remember) {
+        crosshair.remember();
+    }
     show(OptionCategory::Game);
 }
 
 auto OptionsPage::editsCrosshair() const noexcept -> bool {
-    return category == OptionCategory::Crosshair && crosshair.draft != nullptr;
+    return category == OptionCategory::Game && crosshair.draft != nullptr;
 }
 
-void OptionsPage::applyCrosshair() {
-    if (*crosshair.draft != crosshair.read()) {
+void OptionsPage::apply() {
+    if (crosshair.draft && *crosshair.draft != crosshair.read()) {
         crosshair.apply(*crosshair.draft);
     }
+    if (crosshair.remember) {
+        crosshair.remember();
+    }
+}
+
+void OptionsPage::cancel() {
+    if (crosshair.restore) {
+        crosshair.restore();
+    }
+}
+
+auto OptionsPage::canApply() const -> bool {
+    return (crosshair.draft && *crosshair.draft != crosshair.read()) ||
+           (crosshair.changed && crosshair.changed());
 }
 
 void OptionsPage::show(OptionCategory tab) noexcept {
@@ -159,8 +176,8 @@ auto OptionsPage::frame(std::size_t listRows) const -> OptionsFrame {
     }
     if (editsCrosshair()) {
         shown.crosshairPreview = *crosshair.draft;
-        shown.canApplyCrosshair = *crosshair.draft != crosshair.read();
     }
+    shown.canApply = canApply();
     return shown;
 }
 
@@ -406,15 +423,17 @@ auto OptionsPage::handle(const nx::platform::WindowEvent& event, nx::platform::M
 }
 
 auto OptionsPage::click(nx::platform::MousePosition cursor, const MainMenuLayout& layout) -> OptionsOutcome {
-    if (layout.confirmButton().holds(cursor.x, cursor.y)) {
-        if (editsCrosshair()) {
-            applyCrosshair();
-            return OptionsOutcome::Stays;
-        }
+    if (layout.okButton().holds(cursor.x, cursor.y)) {
+        apply();
         return OptionsOutcome::GoesBack;
     }
-    if (editsCrosshair() && layout.backButton().holds(cursor.x, cursor.y)) {
+    if (layout.backButton().holds(cursor.x, cursor.y)) {
+        cancel();
         return OptionsOutcome::GoesBack;
+    }
+    if (layout.confirmButton().holds(cursor.x, cursor.y)) {
+        apply();
+        return OptionsOutcome::Stays;
     }
     for (const OptionCategory tab : nx::EnumArray<OptionCategory, bool>::keys()) {
         if (layout.optionTab(static_cast<std::size_t>(std::to_underlying(tab))).holds(cursor.x, cursor.y)) {
@@ -479,8 +498,8 @@ auto OptionsPage::press(const nx::platform::KeyChanged& key, std::size_t listRow
     case Key::Enter:
     case Key::KeypadEnter:
         if (!key.isRepeat) {
-            if (!selected && editsCrosshair()) {
-                applyCrosshair();
+            if (!selected) {
+                apply();
             } else {
                 activate();
                 if (highlightedChoice) {
@@ -498,12 +517,16 @@ auto OptionsPage::press(const nx::platform::KeyChanged& key, std::size_t listRow
         }
         break;
     case Key::Space:
-        if (editsCrosshair() && !key.isRepeat) {
-            applyCrosshair();
+        if (!key.isRepeat) {
+            apply();
         }
         break;
     case Key::Escape:
-        return key.isRepeat ? OptionsOutcome::Stays : OptionsOutcome::GoesBack;
+        if (key.isRepeat) {
+            return OptionsOutcome::Stays;
+        }
+        cancel();
+        return OptionsOutcome::GoesBack;
     default:
         break;
     }

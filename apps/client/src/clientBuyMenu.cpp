@@ -80,8 +80,14 @@ auto ClientBuyMenu::registerCommands(nx::console::Console& console, const cs::We
                                  },
                                  .pressSlot =
                                      [this](std::uint32_t slot) {
-                                         if (const Session* session = played(); session != nullptr) {
+                                         const Session* session = played();
+                                         if (session == nullptr) {
+                                             return;
+                                         }
+                                         if (menu.isOpen()) {
                                              menu.pressSlot(slot, buyerViewOf(*session));
+                                         } else if (slotWhenClosed) {
+                                             slotWhenClosed(slot);
                                          }
                                      },
                                  .cancel = [this] { menu.back(); },
@@ -106,6 +112,24 @@ void ClientBuyMenu::update() {
     }
 }
 
+void ClientBuyMenu::tellFireMode(const cs::WeaponTexts& texts) {
+    const Session* session = played();
+    const std::optional<cs::HeldMode> held =
+        session != nullptr ? cs::heldModeOf(session->client.inventory()) : std::nullopt;
+    const std::optional<cs::FireMode> mode = cs::fireModeSwitchedTo(heldMode, held, *content.weapons);
+    heldMode = held;
+    if (!mode || !panel) {
+        return;
+    }
+    std::string_view text = texts.burstFire;
+    if (*mode == cs::FireMode::SemiAutomatic) {
+        text = texts.semiAutomatic;
+    } else if (*mode == cs::FireMode::FullAutomatic) {
+        text = texts.fullAutomatic;
+    }
+    panel->showNotice(text, now(), cs::NoticeTone::Info);
+}
+
 auto ClientBuyMenu::handle(const nx::platform::WindowEvent& event, nx::platform::MousePosition mouse,
                            nx::rhi::Extent2d size) -> bool {
     const Session* session = played();
@@ -114,6 +138,7 @@ auto ClientBuyMenu::handle(const nx::platform::WindowEvent& event, nx::platform:
 
 void ClientBuyMenu::reset() {
     menu.close();
+    heldMode.reset();
     if (panel) {
         panel->clearNotice();
     }

@@ -23,7 +23,18 @@ enum class MainMenuFont : std::uint8_t {
     Item,
     Row,
     Hint,
+    Title, ///< A window's title.
     Count,
+};
+
+/// What the loading dialog shows: the map loading, the text of the menu's that tells what it does next, and
+/// the share of it done, from 0 to 1.
+struct ShownLoading {
+    std::string map{};
+    std::string MainMenuTexts::* status = &MainMenuTexts::loading;
+    float share = 0.0F;
+
+    [[nodiscard]] inline auto operator==(const ShownLoading&) const noexcept -> bool = default;
 };
 
 /// What draws the menu: its fonts made for the screen's height and the picture behind it, put on the GPU
@@ -59,19 +70,20 @@ public:
     void append(std::vector<nx::render::ScreenQuad>& quads, const MainMenuFrame& frame,
                 nx::rhi::Extent2d size);
 
-    /// Appends to `quads` what tells that the map `map` is loading, on a screen of `size`, the one its fonts
-    /// were loaded for: over the menu's background, covering the whole screen, the project's logo where the
-    /// menu shows it and the map's where its items stand.
-    void appendLoading(std::vector<nx::render::ScreenQuad>& quads, std::string_view map,
+    /// Appends to `quads` what tells that a map is loading, as `loading` says, on a screen of `size`, the one
+    /// its fonts were loaded for: over the menu's background, covering the whole screen, the project's logo
+    /// where the menu shows it, and a dialog laid out by LoadingLayout with what it does next, how far it is
+    /// and the button that stops it.
+    void appendLoading(std::vector<nx::render::ScreenQuad>& quads, const ShownLoading& loading,
                        nx::rhi::Extent2d size);
 
 private:
     /// What appendLoading laid out.
-    struct ShownLoading {
-        std::string map{};
+    struct LaidOutLoading {
+        ShownLoading loading{};
         nx::rhi::Extent2d size{};
 
-        [[nodiscard]] inline auto operator==(const ShownLoading&) const noexcept -> bool = default;
+        [[nodiscard]] inline auto operator==(const LaidOutLoading&) const noexcept -> bool = default;
     };
     /// What append laid out.
     struct Shown {
@@ -87,9 +99,10 @@ private:
     nx::EnumArray<MainMenuFont, std::optional<MenuFace>> faces;
     bool isBackgroundRead = false; ///< Whether load looked for the picture behind the menu.
     std::optional<nx::render::ScreenImage> logo;
+    bool isOriginalLogo = false; ///< Whether `logo` is the original's (MainMenuLook::originalLogo).
     std::optional<nx::render::ScreenImage> background; ///< None for one that could not be read.
     nx::render::RetainedQuads<Shown> shown;
-    nx::render::RetainedQuads<ShownLoading> shownLoading;
+    nx::render::RetainedQuads<LaidOutLoading> shownLoading;
 
     /// The faces load made, as a painter writes with them.
     [[nodiscard]] auto textFaces() const noexcept -> nx::EnumArray<MainMenuFont, nx::ui::TextFace>;
