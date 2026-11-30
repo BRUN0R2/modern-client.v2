@@ -3,6 +3,25 @@
 
 cmake_minimum_required(VERSION 4.3)
 
+include(ProcessorCount)
+ProcessorCount(nxBuildJobs)
+if(NOT nxBuildJobs)
+    set(nxBuildJobs 1)
+elseif(nxBuildJobs GREATER 6)
+    set(nxBuildJobs 6)
+endif()
+
+# vcpkg installs dependencies during project(), before any project targets are created.
+if(NOT "$ENV{VCPKG_MAX_CONCURRENCY}" MATCHES "^[1-9][0-9]*$" OR
+   "$ENV{VCPKG_MAX_CONCURRENCY}" GREATER nxBuildJobs)
+    set(ENV{VCPKG_MAX_CONCURRENCY} "${nxBuildJobs}")
+endif()
+
+# C++, shaders and linking share the same Ninja job pool.
+list(APPEND CMAKE_JOB_POOLS "nxBuild=${nxBuildJobs}")
+set(CMAKE_JOB_POOL_COMPILE nxBuild)
+set(CMAKE_JOB_POOL_LINK nxBuild)
+
 # Declared before project() because the vcpkg toolchain installs manifest features there.
 option(NX_BUILD_TESTS "Build the unit tests (installs the vcpkg 'tests' feature)" ON)
 option(NX_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" ON)
